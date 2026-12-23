@@ -1,0 +1,15 @@
+{
+  "name": "pulse-lantern",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PULSE LANTERN — your heartbeat is the wind, your breath is the lift. A signal-driven game built on the Presage SmartSpectra SDK.",
+  "scripts": {
+    "start": "node sdk-bridge.mjs",
+    "demo:file": "node sdk-bridge.mjs --file ./demo/face.mp4 --fps 30",
+    "demo:record": "node demo-record.mjs ./demo/face-a.avi",
+    "demo:camera": "node sdk-bridge.mjs --camera --consent"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@smartspectra/node-sdk": "^3.5.0" }
+}

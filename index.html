@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PULSE LANTERN — Your Heartbeat Is the Wind</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,sans-serif;background:#0b1026;color:#f4f1e6;min-height:100vh;
+    background-image:radial-gradient(900px 500px at 80% -10%,#2b2a5e 0,transparent 60%),radial-gradient(700px 500px at 0% 110%,#123a4a 0,transparent 55%)}
+  .wrap{max-width:1060px;margin:0 auto;padding:18px 16px 28px}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-size:clamp(30px,5vw,52px);letter-spacing:.06em;line-height:1}
+  h1 .gold{color:#ffc95c;text-shadow:0 0 24px #ff9d2e88}
+  .tag{margin:6px 0 0;color:#cfd3ff;font-size:clamp(14px,2vw,18px)}
+  .badge{border:1px solid #ffc95c66;background:#ffc95c1a;color:#ffd98a;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;letter-spacing:.08em}
+  .badge.live{border-color:#5eead4aa;background:#5eead41f;color:#99f6e4}
+  .stage{position:relative;margin-top:14px;border-radius:20px;overflow:hidden;border:1px solid #ffffff2a;box-shadow:0 24px 60px #0009}
+  canvas{display:block;width:100%;height:auto;background:#101736}
+  .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .card{background:#ffffff10;border:1px solid #ffffff22;border-radius:16px;padding:10px 14px;backdrop-filter:blur(6px)}
+  .card .k{font-size:11px;letter-spacing:.16em;color:#aab0e8;font-weight:800}
+  .card .v{font-size:30px;font-weight:900;line-height:1.15}
+  .card .u{font-size:13px;color:#cfd3ff;font-weight:600}
+  #heart{display:inline-block;color:#ff6b81;transform-origin:center}
+  .breathbar{height:10px;border-radius:99px;background:#ffffff1f;overflow:hidden;margin-top:6px}
+  .breathbar>i{display:block;height:100%;width:50%;border-radius:99px;background:linear-gradient(90deg,#5eead4,#ffc95c);transition:width .08s linear}
+  .panel{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;background:#ffffff0d;border:1px solid #ffffff1f;border-radius:16px;padding:12px 16px}
+  button{font:inherit;font-weight:900;border:0;border-radius:999px;padding:12px 24px;cursor:pointer;background:linear-gradient(180deg,#ffd98a,#ffab2e);color:#3a2403;box-shadow:0 8px 22px #ff9d2e44}
+  button:hover{filter:brightness(1.06)} button.ghost{background:#ffffff14;color:#f4f1e6;box-shadow:none;border:1px solid #ffffff33}
+  label{font-size:13px;color:#cfd3ff;font-weight:700;display:flex;align-items:center;gap:8px}
+  input[type=range]{accent-color:#ffc95c;width:130px}
+  .how{margin-top:12px;color:#cfd3ff;font-size:15px;line-height:1.55}
+  .how b{color:#ffd98a}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(600px 340px at 50% 45%,#1b235088,#0b1026cc);text-align:center;padding:20px}
+  .overlay .box{max-width:620px}
+  .overlay h2{margin:0 0 8px;font-size:clamp(26px,4vw,40px)}
+  .overlay p{color:#dfe2ff;line-height:1.55;margin:8px 0}
+  .hidden{display:none!important}
+  footer{margin-top:14px;color:#8f96c9;font-size:13px;line-height:1.6}
+  @media(max-width:680px){.hud{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>PULSE <span class="gold">LANTERN</span></h1>
+      <p class="tag">Your heartbeat is the wind. Your breath is the lift. Fly the lantern through every ring.</p>
+    </div>
+    <div class="badge" id="modeBadge">SIMULATED SIGNAL · NO CAMERA</div>
+  </header>
+
+  <div class="stage">
+    <canvas id="game" width="960" height="540" aria-label="Pulse Lantern game canvas"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="box">
+        <h2 id="ovTitle">Breathe in to rise.<br>Breathe out to sink.</h2>
+        <p id="ovText">Hold <b>SPACE</b> (or press &amp; hold the sky) to inhale and climb. Release to exhale and drift down.
+        Your <b>pulse sets the wind</b> — a faster heart flies faster and scores more, but the rings come at you hard.
+        Thread the golden rings, gather stars, dodge the storm clouds. 75 seconds. Three shields.</p>
+        <p style="font-size:13px;color:#aab0e8">Demo mode uses a simulated signal — no camera, nothing recorded.
+        Live mode reads breathing &amp; pulse through the Presage SmartSpectra SDK bridge (see README), only after explicit consent.</p>
+        <button id="startBtn">🏮 Light the lantern</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="card"><div class="k"><span id="heart">♥</span> PULSE = WIND</div><div class="v"><span id="pulseVal">72</span> <span class="u">bpm</span></div><div class="u" id="windVal">gentle breeze ×1.0</div></div>
+    <div class="card"><div class="k">BREATH = LIFT</div><div class="v"><span id="breathVal">12</span> <span class="u">/ min</span></div><div class="breathbar"><i id="breathFill"></i></div><div class="u" id="phaseVal">inhaling…</div></div>
+    <div class="card"><div class="k">SCORE</div><div class="v" id="scoreVal">0</div><div class="u" id="comboVal">combo ×1 · rings 0</div></div>
+    <div class="card"><div class="k">TIME · SHIELDS</div><div class="v"><span id="timeVal">75</span><span class="u">s</span></div><div class="u" id="shieldVal">🛡🛡🛡</div></div>
+  </div>
+
+  <div class="panel">
+    <button id="restartBtn" class="ghost">↻ Restart</button>
+    <label><input type="checkbox" id="autoBreath"> Auto-breath (hands-free demo)</label>
+    <label>Pulse <input type="range" id="pulseSlider" min="55" max="115" value="72"> <span id="pulseSliderVal">72</span></label>
+    <label>Breathing <input type="range" id="breathSlider" min="6" max="22" value="12"> <span id="breathSliderVal">12</span>/min</label>
+    <label><input type="checkbox" id="soundToggle"> Sound</label>
+  </div>
+
+  <p class="how"><b>How to play:</b> hold SPACE / mouse / touch to inhale and rise, release to exhale and sink.
+  Slide the pulse up and feel the wind pick up — score per ring scales with wind speed, so a racing heart is high risk, high reward.
+  Keep your pulse in the calm zone (62–82 bpm) for a steady ×2 calm bonus on every ring. 按住空格吸气上升，松开呼气下降；脉搏越快风越大、分越高。</p>
+
+  <footer>Wellness toy, not a medical device: no diagnosis, no treatment claims, no covert monitoring.
+  Live signals come from the Presage SmartSpectra SDK via the local bridge in this repo (<code>sdk-bridge.mjs</code>);
+  the browser page itself never opens a camera. Demo video input uses a CC BY 4.0 licensed recording — see ATTRIBUTION.md.</footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   PULSE LANTERN — signal-driven game
+   Signal contract (one shape, three sources):
+     { pulseRate:number(bpm), breathingRate:number(/min),
+       breathLevel:0..1 (chest expansion), source:"sim"|"smartspectra" }
+   Sources: 1) built-in simulator (default, no camera)
+            2) SmartSpectra bridge over SSE  GET /signals
+               (sdk-bridge.mjs: useCamera() or useFile() -> decodeMetrics)
+            3) window.__pulseLanternSignal(obj) injection hook
+   ============================================================ */
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const W=960,H=540;
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+
+const S={ // live signal state
+  pulseRate:72,breathingRate:12,breathLevel:.5,source:'sim',lastLiveAt:0,
+};
+let holding=false,autoBreath=false,breathPhase=0,simPulseTarget=72,simBreathRate=12;
+let liveBreathPrev=.5,liveLift=0;
+
+const G={running:false,over:false,t:75,score:0,combo:1,bestCombo:1,rings:0,stars:0,shields:3,
+  y:H/2,vy:0,scroll:0,spawnT:0,starT:0,cloudT:2,invuln:0,shake:0,msg:'',msgT:0,elapsed:0};
+let rings=[],stars=[],clouds=[],sparks=[],trail=[];
+const bgStars=Array.from({length:130},()=>({x:Math.random()*W,y:Math.random()*H*.85,r:Math.random()*1.6+.4,tw:Math.random()*6.28}));
+const hills=Array.from({length:9},(_,i)=>({x:i*140,w:200+Math.random()*160,h:60+Math.random()*80}));
+
+function reset(){G.t=75;G.score=0;G.combo=1;G.bestCombo=1;G.rings=0;G.stars=0;G.shields=3;
+  G.y=H/2;G.vy=0;G.scroll=0;G.spawnT=1.2;G.starT=.6;G.cloudT=3;G.invuln=0;G.shake=0;G.elapsed=0;G.over=false;
+  rings=[];stars=[];clouds=[];sparks=[];trail=[];}
+function windSpeed(){return lerp(150,360,clamp((S.pulseRate-55)/60,0,1));}
+function windMult(){return +(lerp(1,2.6,clamp((S.pulseRate-55)/60,0,1))).toFixed(1);}
+function calmZone(){return S.pulseRate>=62&&S.pulseRate<=82;}
+function say(m){G.msg=m;G.msgT=1.6;}
+
+/* ---------- audio (optional, off by default) ---------- */
+let AC=null;
+function beep(f,d=.12,type='sine',g=.06){if(!$('soundToggle').checked)return;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
+  gn.gain.setValueAtTime(g,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+  o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+
+/* ---------- signal sources ---------- */
+function applySignal(o){
+  if(!o)return;
+  if(isFinite(o.pulseRate)&&o.pulseRate>30&&o.pulseRate<220)S.pulseRate=lerp(S.pulseRate,o.pulseRate,.35);
+  if(isFinite(o.breathingRate)&&o.breathingRate>2&&o.breathingRate<60)S.breathingRate=lerp(S.breathingRate,o.breathingRate,.35);
+  if(isFinite(o.breathLevel))S.breathLevel=clamp(o.breathLevel,0,1);
+  if(o.source==='smartspectra'){S.source='smartspectra';S.lastLiveAt=performance.now();
+    const b=$('modeBadge');b.textContent='LIVE · PRESAGE SMARTSPECTRA SDK';b.classList.add('live');}
+}
+window.__pulseLanternSignal=applySignal;
+if(location.protocol.startsWith('http')){
+  try{const es=new EventSource('/signals');
+    es.onmessage=e=>{try{applySignal(JSON.parse(e.data));}catch(_){}};
+    es.onerror=()=>{}; // no bridge -> stay in sim, silently
+  }catch(e){}
+}
+function stepSim(dt){
+  if(S.source==='smartspectra'&&performance.now()-S.lastLiveAt<4000)return; // live wins
+  if(S.source==='smartspectra'){S.source='sim';const b=$('modeBadge');
+    b.textContent='SIMULATED SIGNAL · NO CAMERA';b.classList.remove('live');}
+  // pulse wanders gently around the slider; excitement when threading rings
+  const wander=Math.sin(G.elapsed*.35)*3+Math.sin(G.elapsed*.11)*2;
+  S.pulseRate=lerp(S.pulseRate,simPulseTarget+wander,dt*.8);
+  S.breathingRate=lerp(S.breathingRate,simBreathRate,dt*.8);
+  if(autoBreath){
+    breathPhase+=dt*(simBreathRate/60)*Math.PI*2;
+    S.breathLevel=.5-.5*Math.cos(breathPhase); // smooth inhale/exhale
+  }else{
+    const rate=holding? .55 : -.45; // inhale a touch faster than exhale
+    S.breathLevel=clamp(S.breathLevel+rate*dt,0,1);
+  }
+}
+
+/* ---------- game step ---------- */
+function spawnRing(){rings.push({x:W+90,y:120+Math.random()*(H-260),r:56,hit:false,passed:false});}
+function spawnStar(){stars.push({x:W+40,y:90+Math.random()*(H-220),got:false,ph:Math.random()*6.28});}
+function spawnCloud(){clouds.push({x:W+120,y:100+Math.random()*(H-240),r:44+Math.random()*22,ph:Math.random()*6.28});}
+function burst(x,y,color,n=16){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=40+Math.random()*150;
+  sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-30,life:.7,color});}}
+
+function step(dt){
+  G.elapsed+=dt;stepSim(dt);
+  if(!G.running||G.over)return;
+  G.t-=dt;if(G.t<=0){G.t=0;endGame();}
+  const wind=windSpeed();G.scroll+=wind*dt;
+  // lift: breath level above mid = climb, below = sink. Forgiving, floaty.
+  // LIVE: bridge now sends rolling-window normalized breathLevel (full
+  // 0..1 swing per breath), so only mild tanh shaping is needed here;
+  // lantern without pinning it to the ceiling/floor. SIM mapping unchanged.
+  const rawLift=(S.breathLevel-.5)*2;            // -1..1
+  let lift=rawLift;
+  if(S.source==='smartspectra'&&performance.now()-S.lastLiveAt<4000){
+    let target=Math.tanh(rawLift*1.6);
+    if(G.y<130&&target>0)target*=clamp((G.y-56)/74,.15,1);       // ease off near top
+    if(G.y>H-170&&target<0)target*=clamp((H-96-G.y)/74,.15,1);   // ease off near bottom
+    liveLift=lerp(liveLift,target,1-Math.exp(-dt*3));
+    lift=liveLift;
+  }else liveLift=rawLift;
+  G.vy+=(-lift*520-G.vy*2.6)*dt;
+  G.y+=G.vy*dt;
+  if(G.y<56){G.y=56;G.vy=Math.max(G.vy,0);}
+  if(G.y>H-96){G.y=H-96;G.vy=Math.min(G.vy,0);}
+  G.invuln=Math.max(0,G.invuln-dt);G.shake=Math.max(0,G.shake-dt*3);G.msgT=Math.max(0,G.msgT-dt);
+  trail.push({x:218,y:G.y,life:.55});trail=trail.filter(p=>(p.life-=dt)>0);
+  G.spawnT-=dt;if(G.spawnT<=0){spawnRing();G.spawnT=lerp(2.6,1.7,clamp((S.pulseRate-55)/60,0,1))+Math.random()*.5;}
+  G.starT-=dt;if(G.starT<=0){spawnStar();G.starT=1.1+Math.random();}
+  G.cloudT-=dt;if(G.cloudT<=0){spawnCloud();G.cloudT=3.4+Math.random()*2.4;}
+  const lx=220;
+  for(const r of rings){r.x-=wind*dt;
+    if(!r.passed&&r.x<lx){r.passed=true;const d=Math.abs(G.y-r.y);
+      if(d<r.r-8){const pts=Math.round(100*windMult()*(calmZone()?2:1)*G.combo);
+        G.score+=pts;G.rings++;G.combo=Math.min(8,G.combo+1);G.bestCombo=Math.max(G.bestCombo,G.combo);
+        say((calmZone()?'CALM BONUS ':'')+'+'+pts+'  ✦ ring threaded!');burst(lx,G.y,'#ffc95c',22);beep(880,.16,'sine',.07);setTimeout(()=>beep(1318,.2,'sine',.06),70);}
+      else if(d<r.r+26){G.score+=25;say('+25 graze — so close!');burst(lx,G.y,'#cfd3ff',8);beep(520,.1);}
+      else{G.combo=1;say('missed the ring — combo reset');}
+    }}
+  rings=rings.filter(r=>r.x>-110);
+  for(const s of stars){s.x-=wind*dt;s.ph+=dt*4;
+    if(!s.got&&Math.hypot(s.x-lx,s.y-G.y)<46){s.got=true;G.stars++;G.score+=30;burst(s.x,s.y,'#ffe9a8',10);beep(1568,.12,'sine',.05);}}
+  stars=stars.filter(s=>!s.got&&s.x>-50);
+  for(const c of clouds){c.x-=wind*.92*dt;c.ph+=dt;
+    if(G.invuln<=0&&Math.hypot(c.x-lx,c.y-G.y)<c.r*.82){G.shields--;G.combo=1;G.invuln=1.6;G.shake=1;
+      burst(lx,G.y,'#9fb4ff',26);beep(140,.3,'sawtooth',.07);
+      say(G.shields>0?'⚡ storm hit! shield down':'⚡ the lantern went out…');
+      if(G.shields<=0)endGame();}}
+  clouds=clouds.filter(c=>c.x>-160);
+  for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;p.life-=dt;}
+  sparks=sparks.filter(p=>p.life>0);
+}
+function endGame(){if(G.over)return;G.over=true;G.running=false;
+  $('ovTitle').innerHTML='The lantern drifts home 🏮';
+  $('ovText').innerHTML=`Score <b>${G.score}</b> · rings threaded <b>${G.rings}</b> · stars <b>${G.stars}</b> · best combo <b>×${G.bestCombo}</b>.<br>`+
+   (G.rings>=8?'A steady heart and a brave wind — beautiful flying.':G.rings>=4?'Nice flight. Try a calmer pulse for the ×2 calm bonus.':'Tip: short inhales to climb, long exhales to glide. You’ve got this.');
+  $('startBtn').textContent='↻ Fly again';$('overlay').classList.remove('hidden');}
+
+/* ---------- drawing ---------- */
+function drawLantern(x,y,t){
+  const glow=ctx.createRadialGradient(x,y,4,x,y,95);
+  glow.addColorStop(0,'rgba(255,205,110,.85)');glow.addColorStop(.4,'rgba(255,160,60,.28)');glow.addColorStop(1,'rgba(255,160,60,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,95,0,6.29);ctx.fill();
+  const squash=1+Math.sin(t*6)*.02,flame=1+ (S.breathLevel-.5)*.5;
+  ctx.save();ctx.translate(x,y);ctx.rotate(clamp(G.vy*.00045,-.28,.28));ctx.scale(1,squash);
+  if(G.invuln>0&&Math.floor(t*10)%2===0)ctx.globalAlpha=.45;
+  const body=ctx.createLinearGradient(0,-34,0,34);
+  body.addColorStop(0,'#ffe3a3');body.addColorStop(.55,'#ffb84d');body.addColorStop(1,'#ff8a3d');
+  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,0,27,34,0,0,6.29);ctx.fill();
+  ctx.strokeStyle='rgba(160,80,20,.55)';ctx.lineWidth=2;
+  for(const k of[-.66,-.33,0,.33,.66]){ctx.beginPath();ctx.ellipse(0,0,27*Math.abs(Math.cos(k*1.4))+.1,34,0,0,6.29);ctx.stroke();}
+  ctx.fillStyle='#7a4a16';ctx.fillRect(-13,-40,26,7);ctx.fillRect(-13,33,26,7);
+  ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.ellipse(0,4,7*flame,12*flame,0,0,6.29);ctx.fill();
+  ctx.strokeStyle='#ffd98a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,40);ctx.quadraticCurveTo(4,54,-2,66);ctx.stroke();
+  ctx.fillStyle='#ff6b81';ctx.beginPath();ctx.arc(-2,70,4.5,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function draw(t){
+  ctx.save();
+  if(G.shake>0)ctx.translate((Math.random()-.5)*10*G.shake,(Math.random()-.5)*8*G.shake);
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#141b45');sky.addColorStop(.6,'#1d2a5e');sky.addColorStop(1,'#274b63');
+  ctx.fillStyle=sky;ctx.fillRect(-16,-16,W+32,H+32);
+  // moon
+  ctx.fillStyle='#f7ead0';ctx.beginPath();ctx.arc(852,84,34,0,6.29);ctx.fill();
+  ctx.fillStyle='#141b45';ctx.beginPath();ctx.arc(868,74,30,0,6.29);ctx.fill();
+  for(const s of bgStars){const x=((s.x-G.scroll*.12)%W+W)%W;
+    ctx.globalAlpha=.45+.55*Math.abs(Math.sin(t*1.4+s.tw));ctx.fillStyle='#e8ebff';
+    ctx.beginPath();ctx.arc(x,s.y,s.r,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  // hills (parallax)
+  ctx.fillStyle='#16264a';
+  for(let i=0;i<hills.length;i++){const h=hills[i];let x=((h.x-G.scroll*.35)%(W+320)+(W+320))%(W+320)-160;
+    ctx.beginPath();ctx.ellipse(x,H+30,h.w,h.h+70,0,Math.PI,0);ctx.fill();}
+  ctx.fillStyle='#0f1c3a';ctx.fillRect(-16,H-46,W+32,62);
+  ctx.fillStyle='#ffd98a';
+  for(let i=0;i<26;i++){const x=((i*97-G.scroll*.7)%W+W)%W;ctx.globalAlpha=.5+.5*Math.sin(t*2+i);
+    ctx.fillRect(x,H-38+((i*37)%22),3,3);}
+  ctx.globalAlpha=1;
+  // rings
+  for(const r of rings){const pulse=1+Math.sin(t*4+r.y)*.03;
+    ctx.save();ctx.translate(r.x,r.y);ctx.scale(pulse,pulse);
+    ctx.strokeStyle=r.passed?'#ffffff33':'#ffc95c';ctx.lineWidth=7;
+    ctx.shadowColor='#ff9d2e';ctx.shadowBlur=r.passed?0:18;
+    ctx.beginPath();ctx.arc(0,0,r.r,0,6.29);ctx.stroke();
+    ctx.shadowBlur=0;ctx.strokeStyle='#fff3cf';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(0,0,r.r-7,0,6.29);ctx.stroke();ctx.restore();}
+  // stars
+  for(const s of stars){ctx.save();ctx.translate(s.x,s.y+Math.sin(s.ph)*4);ctx.rotate(s.ph*.4);
+    ctx.fillStyle='#ffe9a8';ctx.shadowColor='#ffc95c';ctx.shadowBlur=12;
+    ctx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rad=i%2?6:14;
+      ctx[i?'lineTo':'moveTo'](Math.cos(a)*rad,Math.sin(a)*rad);}ctx.closePath();ctx.fill();ctx.restore();}
+  // storm clouds
+  for(const c of clouds){ctx.save();ctx.translate(c.x,c.y+Math.sin(c.ph*1.6)*5);
+    ctx.fillStyle='#39406e';for(const[dx,dy,rr]of[[-34,8,30],[0,-8,42],[36,8,30],[0,14,36]]){
+      ctx.beginPath();ctx.arc(dx,dy,rr*(c.r/52),0,6.29);ctx.fill();}
+    ctx.fillStyle='#2c3359';ctx.beginPath();ctx.ellipse(0,16,58*(c.r/52),22,0,0,6.29);ctx.fill();
+    ctx.fillStyle='#ffe27a';ctx.beginPath();
+    ctx.moveTo(2,18);ctx.lineTo(-8,40);ctx.lineTo(0,40);ctx.lineTo(-6,58);ctx.lineTo(12,34);ctx.lineTo(3,34);ctx.lineTo(12,18);
+    ctx.closePath();ctx.fill();ctx.restore();}
+  // trail + sparks
+  for(const p of trail){ctx.globalAlpha=p.life*.5;ctx.fillStyle='#ffb84d';
+    ctx.beginPath();ctx.arc(p.x,p.y,10*p.life+2,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  for(const p of sparks){ctx.globalAlpha=clamp(p.life*1.6,0,1);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,3.2,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  drawLantern(220,G.y,t);
+  // waveform strip: breath (teal) + pulse (pink)
+  ctx.fillStyle='rgba(8,12,34,.55)';ctx.fillRect(0,H-46,W,46);
+  const drawWave=(color,fn,amp,base)=>{ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.beginPath();
+    for(let x=0;x<=W;x+=6){const y=base+fn(x)*amp;x?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();};
+  drawWave('#5eead4',x=>-Math.sin((x+G.scroll*1.4)*.012*(S.breathingRate/12)),13,H-23);
+  drawWave('#ff6b81',x=>{const p=((x+G.scroll*2.2)*.02*(S.pulseRate/72))%6.283;
+    return -(Math.exp(-Math.pow(p-1.2,2)*6)+.35*Math.exp(-Math.pow(p-2.1,2)*10));},17,H-12);
+  ctx.fillStyle='#aab0e8';ctx.font='700 11px system-ui';
+  ctx.fillText('BREATH',12,H-32);ctx.fillStyle='#ffb3c0';ctx.fillText('PULSE',12,H-8);
+  if(G.msgT>0){ctx.globalAlpha=clamp(G.msgT,0,1);ctx.fillStyle='#ffe9a8';
+    ctx.font='900 30px system-ui';ctx.textAlign='center';ctx.fillText(G.msg,W/2,74);ctx.textAlign='left';ctx.globalAlpha=1;}
+  ctx.restore();
+}
+
+/* ---------- HUD ---------- */
+let heartT=0;
+function hud(dt){
+  $('pulseVal').textContent=Math.round(S.pulseRate);
+  $('breathVal').textContent=Math.round(S.breathingRate);
+  $('breathFill').style.width=(S.breathLevel*100)+'%';
+  const rising=autoBreath?Math.cos(breathPhase)>0:holding;
+  $('phaseVal').textContent=S.source==='smartspectra'?'live chest trace':(rising?'inhaling… rising ↑':'exhaling… sinking ↓');
+  $('windVal').textContent=(S.pulseRate<65?'gentle breeze':S.pulseRate<85?'fresh wind':S.pulseRate<100?'strong wind!':'storm wind!!')
+    +' ×'+windMult()+(calmZone()?' · calm zone ×2':'');
+  $('scoreVal').textContent=G.score;
+  $('comboVal').textContent='combo ×'+G.combo+' · rings '+G.rings+' · stars '+G.stars;
+  $('timeVal').textContent=Math.ceil(G.t);
+  $('shieldVal').textContent='🛡'.repeat(Math.max(0,G.shields))||'—';
+  heartT+=dt*(S.pulseRate/60);
+  const beat=1+.35*Math.exp(-Math.pow((heartT%1)-.12,2)*40);
+  $('heart').style.transform='scale('+beat.toFixed(3)+')';
+}
+
+/* ---------- loop / input ---------- */
+let last=performance.now();
+function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;
+  step(dt);draw(now/1000);hud(dt);requestAnimationFrame(frame);}
+reset();requestAnimationFrame(frame);
+
+function start(){reset();G.running=true;$('overlay').classList.add('hidden');beep(660,.14);}
+$('startBtn').onclick=start;
+$('restartBtn').onclick=start;
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();
+  if(!G.running&&!G.over||G.over){start();} holding=true;}});
+addEventListener('keyup',e=>{if(e.code==='Space')holding=false;});
+cv.addEventListener('pointerdown',e=>{holding=true;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerup',()=>holding=false);
+cv.addEventListener('pointercancel',()=>holding=false);
+$('autoBreath').onchange=e=>autoBreath=e.target.checked;
+$('pulseSlider').oninput=e=>{simPulseTarget=+e.target.value;$('pulseSliderVal').textContent=e.target.value;};
+$('breathSlider').oninput=e=>{simBreathRate=+e.target.value;$('breathSliderVal').textContent=e.target.value;};
+
+/* screenshot / demo hook: ?demo=1 auto-starts hands-free mid-action */
+if(new URLSearchParams(location.search).has('demo')){
+  autoBreath=true;$('autoBreath').checked=true;simPulseTarget=76;
+  start();G.score=1240;G.rings=5;G.stars=7;G.combo=4;G.t=48;
+  rings=[{x:560,y:250,r:56,hit:false,passed:false},{x:850,y:170,r:56,hit:false,passed:false}];
+  stars=[{x:400,y:210,got:false,ph:1},{x:700,y:330,got:false,ph:3}];
+  clouds=[{x:760,y:400,r:52,ph:0}];G.y=265;say('CALM BONUS +800  ✦ ring threaded!');
+}
+</script>
+</body>
+</html>
